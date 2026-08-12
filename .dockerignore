@@ -1,0 +1,12 @@
+build/
+*.exe
+*.o
+.git/
+.gitignore
+.gitattributes
+README.md
+PROMPT.md
+build.cmd
+run.cmd
+Dockerfile
+.dockerignore

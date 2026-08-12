@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DSA Dynamic Network Failure &amp; Routing Engine</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="logo">⌬</span>
+    <div>
+      <h1>Network Routing &amp; Failure Lab</h1>
+      <p class="subtitle">Graph algorithms  ·  dynamic graphs  ·  resilience  ·  benchmarking</p>
+    </div>
+  </div>
+  <div class="graphstats">
+    <span>Nodes <b id="st-nodes">0</b></span>
+    <span>Edges <b id="st-edges">0</b></span>
+    <span>Active <b id="st-active">0</b></span>
+    <span class="statmode" id="st-mode">manual</span>
+    <button id="btn-restore" title="Restore all failed nodes/edges">Restore all</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav class="sidebar">
+    <a href="#" data-section="editor" class="active">GRAPH EDITOR</a>
+    <a href="#" data-section="input">INPUT MODES</a>
+    <a href="#" data-section="algorithms">ALGORITHMS</a>
+    <a href="#" data-section="connectivity">CONNECTIVITY</a>
+    <a href="#" data-section="mst">MST</a>
+    <a href="#" data-section="failures">FAILURES</a>
+    <a href="#" data-section="reroute">REROUTE</a>
+    <a href="#" data-section="simulation">SIMULATION</a>
+    <a href="#" data-section="analysis">ANALYSIS</a>
+    <a href="#" data-section="benchmarks">BENCHMARKS</a>
+    <a href="#" data-section="animation">ANIMATION</a>
+    <a href="#" data-section="ds">DATA STRUCTURES</a>
+    <div class="sidebar-foot">C++ engine · NDJSON/HTTP bridge</div>
+  </nav>
+
+  <main class="workspace">
+    <div class="canvas-wrap">
+      <div class="canvas-head">
+        <div class="tools">
+          <button data-tool="pan" class="tool active" title="Pan / select">✥ Select</button>
+          <button data-tool="node" class="tool" title="Add node at click point">● Node</button>
+          <button data-tool="edge" class="tool" title="Click two nodes to link">→ Edge</button>
+          <button data-tool="fail" class="tool" title="Click an element to fail it">✖ Fail</button>
+          <button data-tool="delete" class="tool" title="Click an element to delete it">✕ Delete</button>
+        </div>
+        <div class="toolbar-right">
+          <label>Directed <input type="checkbox" id="chk-directed"></label>
+          <button id="btn-layout">Auto-layout</button>
+          <button id="btn-clear">Clear graph</button>
+        </div>
+      </div>
+      <svg id="canvas" width="100%" height="100%">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5"
+                  markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="currentColor"/>
+          </marker>
+        </defs>
+        <g id="edgeLayer"></g>
+        <g id="nodeLayer"></g>
+      </svg>
+      <div class="hintbar" id="hintbar">Tool: select. Drag nodes with the mouse; right-click a node to set source/target.</div>
+    </div>
+
+    <aside class="panel" id="panel"><div id="panelContent"></div></aside>
+  </main>
+</div>
+
+<div id="edgeDetail" class="edge-detail hidden">
+  <div class="edge-detail-head">
+    <b id="ed-title">Edge</b><button id="ed-close">×</button>
+  </div>
+  <div class="edge-detail-body" id="ed-body"></div>
+</div>
+
+<div id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>
