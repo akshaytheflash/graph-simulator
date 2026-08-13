@@ -23,9 +23,12 @@ const state = {
   panelPrefixes: {},         // per-section ui state
   anim: { steps: [], idx: 0, timer: null, algo: null },
   autoLayoutTimer: null,
+  view: { zoom: 1, tx: 0, ty: 0 },
 };
 
 const size = { w: 1200, h: 820 };
+const MIN_ZOOM = 0.05, MAX_ZOOM = 60;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 
 /* ------------------------------------------------------------------ API --- */
 async function api(payload) {
@@ -80,7 +83,7 @@ function renderGraph() {
   el.innerHTML = ""; nl.innerHTML = "";
   const ns = "http://www.w3.org/2000/svg";
   const g = state.graph;
-  const tooBig = g.nodes.length > 900;
+  const tooBig = g.nodes.length > 8000;
 
   const nodeMap = new Map(g.nodes.map((n) => [n.id, n]));
 
@@ -192,6 +195,7 @@ function renderGraph() {
       nl.appendChild(p);
     }
   }
+  applyView();
 }
 
 function mkEl(ns, tag, attrs) {
@@ -226,11 +230,34 @@ function clearHighlights() {
 /* ------------------------------------------------------------- mouse/tools --- */
 function svgPoint(ev) {
   const svg = $("#canvas");
+  const vp = $("#viewport");
   const pt = svg.createSVGPoint();
   pt.x = ev.clientX; pt.y = ev.clientY;
-  const ctm = svg.getScreenCTM();
+  const el = vp || svg;
+  const ctm = el.getScreenCTM();
   if (ctm) { const p = pt.matrixTransform(ctm.inverse()); return p; }
   return pt;
+}
+
+// svg user unit -> screen css px scale factor
+function svgCtmScale() {
+  const ctm = $("#canvas").getScreenCTM();
+  return ctm ? Math.hypot(ctm.a, ctm.b) : 1;
+}
+
+function applyView() {
+  const vp = $("#viewport");
+  if (vp) {
+    vp.setAttribute("transform",
+      `translate(${state.view.tx} ${state.view.ty}) scale(${state.view.zoom})`);
+  }
+  const chip = $("#zoom-chip");
+  if (chip) chip.textContent = Math.round(state.view.zoom * 100) + "%";
+}
+
+function resetView() {
+  state.view.zoom = 1; state.view.tx = 0; state.view.ty = 0;
+  applyView();
 }
 
 function bindCanvasEvents() {
@@ -255,15 +282,26 @@ function bindCanvasEvents() {
     if (isNode && nodeId && state.tool === "fail") { toggleNodeFail(nodeId); return; }
     if (isNode && nodeId && state.tool === "delete") { deleteNode(nodeId); return; }
 
-    // empty background: clear selection / place node
-    if (ev.target === svg || ev.target === svg.getElementById && ev.target.tagName === "svg") {
+    // empty background: clear selection / place node / pan the view
+    if (ev.target === svg) {
       clearSelection();
       if (state.tool === "node") addNodeAt(ev);
+      else if (state.tool !== "edge") {
+        drag = { pan: true, sx: ev.clientX, sy: ev.clientY, ox: state.view.tx, oy: state.view.ty };
+        svg.classList.add("panning");
+      }
     }
   });
 
   svg.addEventListener("mousemove", (ev) => {
     if (!drag) return;
+    if (drag.pan) {
+      const k = svgCtmScale();
+      state.view.tx = drag.ox + (ev.clientX - drag.sx) / k;
+      state.view.ty = drag.oy + (ev.clientY - drag.sy) / k;
+      applyView();
+      return;
+    }
     const p = svgPoint(ev);
     drag.moved = true;
     const n = nodeById(drag.nodeId);
@@ -275,14 +313,32 @@ function bindCanvasEvents() {
   });
 
   svg.addEventListener("mouseup", (ev) => {
-    if (drag && drag.moved) {
+    if (drag && !drag.pan && drag.moved) {
       const n = nodeById(drag.nodeId);
       if (n) api({ cmd: "graph.moveNode", id: drag.nodeId, x: n.x, y: n.y }).then((r) => {
         if (!r.ok) toast(r.error, true);
       });
     }
+    svg.classList.remove("panning");
     drag = null;
   });
+
+  svg.addEventListener("wheel", (ev) => {
+    ev.preventDefault();
+    const p = svgPoint(ev);
+    const factor = ev.deltaY < 0 ? 1.25 : 1 / 1.25;
+    const z = clamp(state.view.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+    state.view.tx += (state.view.zoom - z) * p.x;
+    state.view.ty += (state.view.zoom - z) * p.y;
+    state.view.zoom = z;
+    applyView();
+  }, { passive: false });
+
+  svg.addEventListener("dblclick", (ev) => {
+    if (ev.target === svg) resetView();
+  });
+
+  $("#zoom-chip").onclick = resetView;
 
   svg.addEventListener("contextmenu", (ev) => {
     ev.preventDefault();
@@ -578,7 +634,7 @@ D E 2</textarea>
     const r = await api({ cmd: "graph.loadText", text: $("#it-text").value });
     if (!r.ok) toast(r.error, true);
     else toast("graph imported");
-    clearHighlights(); await loadGraph();
+    clearHighlights(); resetView(); await loadGraph();
   };
   $("#ir-go").onclick = async () => {
     const r = await api({
@@ -590,14 +646,14 @@ D E 2</textarea>
     });
     if (!r.ok) toast(r.error, true);
     else toast("random graph generated");
-    clearHighlights(); await loadGraph();
+    clearHighlights(); resetView(); await loadGraph();
   };
   $$("#ir-presets button").forEach((b) => {
     b.onclick = async () => {
       const r = await api({ cmd: "graph.preset", name: b.dataset.p });
       if (!r.ok) toast(r.error, true);
       else toast("preset loaded: " + b.dataset.p);
-      clearHighlights(); await loadGraph();
+      clearHighlights(); resetView(); await loadGraph();
     };
   });
 }
@@ -1432,7 +1488,7 @@ function bindTopbar() {
   $("#btn-clear").onclick = async () => {
     if (!confirm("Clear the entire graph?")) return;
     await api({ cmd: "graph.clear" });
-    clearHighlights();
+    clearHighlights(); resetView();
     await loadGraph();
   };
   $("#btn-layout").onclick = () => autoLayout();
